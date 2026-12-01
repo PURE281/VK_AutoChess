@@ -785,7 +785,15 @@ button:disabled { cursor: not-allowed; opacity: 0.48; }
   background: rgba(16,11,6,.74);
 }
 .online-status-strip strong { color: #f7ecd4; }
+.online-status-strip .planning-countdown.pause { color: #ff9d6a; font-weight: 700; }
 .online-game-shell .game-layout { height: calc(100% - 108px); flex: 1; }
+
+.waiting-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 8px; }
+.waiting-slot { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(20,28,44,.55); border: 1px solid rgba(170,152,118,.14); font-size: 13px; }
+.waiting-slot.filled { border-color: rgba(246,198,91,.35); background: rgba(36,32,20,.55); }
+.waiting-slot-index { color: #6a7a94; font-size: 11px; width: 16px; }
+.waiting-slot-name { color: #f0e6cc; font-weight: 600; }
+.waiting-slot-empty { color: #5a6c8a; }
 
 
 /* Item inspection */

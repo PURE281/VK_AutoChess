@@ -31,6 +31,11 @@ type RoomPlayer = {
   deployLimit: number;
   ready: boolean;
   connected: boolean;
+  bot?: boolean;
+  alive?: boolean;
+  kicked?: boolean;
+  winStreak?: number;
+  lossStreak?: number;
   phase: string;
 } | null;
 
@@ -40,11 +45,14 @@ type OnlinePacket = {
     round: number;
     phase: "waiting" | "planning" | "combat" | "gameover";
     you: number;
+    maxSeats?: number;
     players: RoomPlayer[];
-    opponentName: string;
     poolGroups?: string[];
     poolSize?: number;
     planningDeadline?: number;
+    waitingDeadline?: number;
+    paused?: boolean;
+    reconnectDeadline?: number;
     serverNow?: number;
   };
   game: GameState;
@@ -189,22 +197,54 @@ export default function OnlineScreen({ store, onExit }: OnlineScreenProps) {
   }
 
   if (packet.room.phase === "waiting") {
-    return (
-      <div className="online-screen">
-        <div className="online-card waiting">
-          <span className="lobby-kicker">ROOM READY</span>
-          <h1>等待对手加入</h1>
-          <div className="room-code">{packet.room.code}</div>
-          <p>把房间码告诉同一局域网内的玩家。对方进入“真人对决”并输入房间码即可加入。</p>
-          <div className="room-pool-summary">角色池：{packet.room.poolSize ?? "—"} 名 · {(packet.room.poolGroups ?? []).map((id) => poolGroupName(id as PoolGroupId)).join(" / ") || "第一赛季"}</div>
-          <div className="online-hint">当前连接：{connected ? "正常" : "断开"}</div>
-          <button className="ghost-button compact" onClick={onExit}>离开房间</button>
-        </div>
-      </div>
-    );
+    return <WaitingRoom packet={packet} connected={connected} onExit={onExit} />;
   }
 
   return <OnlineGame store={store} packet={packet} send={send} onExit={onExit} />;
+}
+
+function WaitingRoom({ packet, connected, onExit }: { packet: OnlinePacket; connected: boolean; onExit: () => void }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((v) => v + 1), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+  const maxSeats = packet.room.maxSeats ?? 8;
+  const serverOffset = (packet.room.serverNow ?? Date.now()) - Date.now();
+  const waitingSeconds = packet.room.waitingDeadline ? Math.max(0, Math.ceil((packet.room.waitingDeadline - Date.now() - serverOffset) / 1000)) : null;
+  const humans = packet.room.players.filter((p) => p && !p.bot).length;
+  const slots = [];
+  for (let i = 0; i < maxSeats; i++) {
+    const seat = packet.room.players.find((p) => p && p.seat === i);
+    slots.push(
+      <div key={i} className={`waiting-slot ${seat ? "filled" : ""}`}>
+        <span className="waiting-slot-index">{i + 1}</span>
+        {seat ? (
+          <span className="waiting-slot-name">
+            {seat.name}
+            {seat.seat === packet.room.you ? "（你）" : ""}
+            {seat.connected === false ? " · 掉线" : ""}
+          </span>
+        ) : (
+          <span className="waiting-slot-empty">空位 · 开局补人机</span>
+        )}
+      </div>,
+    );
+  }
+  return (
+    <div className="online-screen">
+      <div className="online-card waiting">
+        <span className="lobby-kicker">ROOM READY</span>
+        <h1>等待玩家加入 {humans}/{maxSeats}</h1>
+        <div className="room-code">{packet.room.code}</div>
+        <p>把房间码告诉其他玩家。{waitingSeconds != null ? `${waitingSeconds} 秒后自动开局，空位由人机填补。` : "人齐自动开局，空位由人机填补。"}</p>
+        <div className="waiting-slots">{slots}</div>
+        <div className="room-pool-summary">角色池：{packet.room.poolSize ?? "—"} 名 · {(packet.room.poolGroups ?? []).map((id) => poolGroupName(id as PoolGroupId)).join(" / ") || "第一赛季"}</div>
+        <div className="online-hint">当前连接：{connected ? "正常" : "断开"}</div>
+        <button className="ghost-button compact" onClick={onExit}>离开房间</button>
+      </div>
+    </div>
+  );
 }
 
 function OnlineGame({ store, packet, send, onExit }: { store: DataStore; packet: OnlinePacket; send: (message: unknown) => void; onExit: () => void }) {
@@ -217,22 +257,9 @@ function OnlineGame({ store, packet, send, onExit }: { store: DataStore; packet:
   const player = state.players[0];
   const { drawers, toggleDrawer } = useImmersiveDrawers(state.phase, state.round);
   useBoardVoices(player.board);
-  const opponentPlayer = useMemo(() => {
-    const summary = packet.room.players.find((p) => p && p.seat !== packet.room.you);
-    if (!summary) return null;
-    return {
-      ...structuredClone(player),
-      id: 1,
-      name: summary.name,
-      isHuman: false,
-      hp: summary.hp,
-      level: summary.level,
-      gold: summary.gold,
-      board: {},
-      bench: Array(9).fill(null),
-    } as typeof player;
-  }, [packet, player]);
-  const players = opponentPlayer ? [player, opponentPlayer] : [player];
+  // The server now embeds the full 8-seat roster inside the game state: own entry
+  // first with full detail, opponents sanitized. PlayerList renders everyone.
+  const players = state.players;
 
   const dispatch = useCallback((action: GameAction) => {
     if (action.type === "START_COMBAT") {
@@ -330,16 +357,19 @@ function OnlineGame({ store, packet, send, onExit }: { store: DataStore; packet:
     else if (latest.includes("获得强化符文")) sound.reward();
   }, [state.log]);
 
-  const opponentSummary = packet.room.players.find((p) => p && p.seat !== packet.room.you);
   const meSummary = packet.room.players.find((p) => p && p.seat === packet.room.you);
+  const aliveSeats = packet.room.players.filter((p) => p && p.alive !== false);
+  const readyCount = aliveSeats.filter((p) => p && p.ready).length;
+  const disconnectedNames = packet.room.players.filter((p) => p && p.connected === false && !p.kicked && p.alive !== false).map((p) => p!.name);
   const [clockTick, setClockTick] = useState(0);
   useEffect(() => {
-    if (packet.room.phase !== "planning") return;
+    if (packet.room.phase !== "planning" && !packet.room.paused) return;
     const timer = window.setInterval(() => setClockTick((v) => v + 1), 500);
     return () => window.clearInterval(timer);
-  }, [packet.room.phase]);
+  }, [packet.room.phase, packet.room.paused]);
   const serverOffset = (packet.room.serverNow ?? Date.now()) - Date.now();
   const planningSeconds = packet.room.planningDeadline ? Math.max(0, Math.ceil((packet.room.planningDeadline - Date.now() - serverOffset) / 1000)) : null;
+  const reconnectSeconds = packet.room.paused && packet.room.reconnectDeadline ? Math.max(0, Math.ceil((packet.room.reconnectDeadline - Date.now() - serverOffset) / 1000)) : null;
   void clockTick;
   const toggleSidePanel = (event: React.MouseEvent<HTMLElement>) => {
     const title = (event.target as HTMLElement).closest(".panel-title-row");
@@ -361,9 +391,10 @@ function OnlineGame({ store, packet, send, onExit }: { store: DataStore; packet:
         <div className={`top-drawer ${drawers.top ? "open" : ""}`}>
           <div className="online-status-strip">
             <span>房间 <strong>{packet.room.code}</strong></span>
-            <span>对手 <strong>{packet.room.opponentName}</strong></span>
-            <span>你 {meSummary?.ready ? "已准备" : "未准备"} · 对手 {opponentSummary?.ready ? "已准备" : "未准备"}</span>
-            {packet.room.phase === "planning" && planningSeconds != null && <span className="planning-countdown">准备倒计时 {planningSeconds}s</span>}
+            <span>存活 <strong>{aliveSeats.length}/{packet.room.maxSeats ?? 8}</strong></span>
+            <span>你 {meSummary?.ready ? "已准备" : "未准备"} · 已准备 {readyCount}/{aliveSeats.length}</span>
+            {packet.room.phase === "planning" && planningSeconds != null && !packet.room.paused && <span className="planning-countdown">准备倒计时 {planningSeconds}s</span>}
+            {packet.room.paused && reconnectSeconds != null && <span className="planning-countdown pause">对局暂停 · {disconnectedNames.join("、") || "有玩家"} 掉线，{reconnectSeconds}s 内可重连</span>}
           </div>
           <TopBar state={state} dispatch={dispatch} onExit={onExit} />
         </div>
