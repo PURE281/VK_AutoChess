@@ -1,8 +1,9 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import type { Champion, RosterDataset } from "../src/types";
 import { simulateCombat } from "../src/game/combat";
 
 const dataset = JSON.parse(readFileSync("public/data/roster.json", "utf8")) as RosterDataset;
+const voiceManifest = JSON.parse(readFileSync("public/data/voices.json", "utf8")) as { voices: Record<string, Record<string, string>> };
 const champions = new Map<number, Champion>();
 for (const champion of dataset.characters) champions.set(champion.id, champion);
 
@@ -14,9 +15,19 @@ const olga = champions.get(309001);
 const enemyChampion = champions.get(101001);
 assert(Boolean(olga), "309001 missing");
 assert(Boolean(enemyChampion), "enemy donor missing");
-assert(olga!.cost === 1 && olga!.isCollabo, "collab/cost mismatch");
+assert(olga!.cost === 5 && olga!.isCollabo, "collab/cost mismatch");
 assert(Boolean(olga!.passive), "passive missing");
 assert((olga!.skillVariants?.length ?? 0) === 5, "skill variants missing");
+
+for (const asset of ["public/assets/icons/309001.webp", "public/assets/standings/309001.webp", "public/assets/models/309001.glb"]) {
+  assert(existsSync(asset) && statSync(asset).size > 0, `asset missing: ${asset}`);
+}
+const voices = voiceManifest.voices["309001"];
+assert(Boolean(voices), "voice manifest missing");
+for (const clip of ["join", "hit_1", "hit_2", "skill_1", "skill_2", "win"]) {
+  assert(voices[clip]?.includes("309001"), `voice clip still uses donor or is missing: ${clip}`);
+  assert(existsSync(`public/${voices[clip]}`), `voice file missing: ${voices[clip]}`);
+}
 
 const emptyTraits = { races: {}, roles: {}, elements: {} };
 const result = simulateCombat({
