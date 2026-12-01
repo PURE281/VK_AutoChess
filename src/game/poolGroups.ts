@@ -76,7 +76,7 @@ function has(name: string, words: string[]): boolean {
 function collabKey(champion: Champion): PoolGroupId | null {
   if (!champion.isCollabo) return null;
   const n = champion.name;
-  if (has(n, ["卫宫", "Saber", "Archer", "Lancer", "远坂凛", "伊莉雅", "吉尔伽美什", "美游", "克洛伊", "间桐樱", "Berserker", "梦幻召唤"])) return "collab_fate";
+  if (has(n, ["卫宫", "Saber", "Archer", "Lancer", "远坂凛", "伊莉雅", "吉尔伽美什", "美游", "克洛伊", "间桐樱", "Berserker", "梦幻召唤", "奥尔加玛丽", "所长"])) return "collab_fate";
   if (has(n, ["艾伦", "三笠", "利威尔", "韩吉", "克里斯塔", "莱纳", "爱尔敏", "进击", "铠之巨人", "迪耶菈"])) return "collab_aot";
   if (has(n, ["明日香", "绫波丽", "碇真嗣", "真嗣", "渚薰", "玛丽", "美里", "使徒", "初号机", "2号机", "8号机", "Mark.", "Wunder", "EVA", "变革者", "救济者", "默示者", "熏", "丽＆", "尤弥尔", "海德伦", "斯雷普尼尔", "法芙尼尔", "维德佛尔尼尔", "芬里尔"])) return "collab_eva";
   if (has(n, ["初音未来", "镜音", "巡音", "女武神未来", "小初音"])) return "collab_vocaloid";

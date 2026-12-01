@@ -13,6 +13,7 @@ export interface SkillData {
   cv: string;
   kind: string;
   target: string;
+  supportTarget?: string;
   damage: number;
   heal: number;
   buff: number;
@@ -50,6 +51,30 @@ export interface ChampionRawStats {
   heavy: number;
 }
 
+export interface PassiveData {
+  id: number;
+  iconId: number;
+  name: string;
+  description: string;
+  kind: string;
+  hp: number;
+  attack: number;
+  magic: number;
+  armor: number;
+  resist: number;
+  speed: number;
+  range: number;
+  crit: number;
+  dodge: number;
+  lifesteal: number;
+  damageAmp: number;
+  skillAmp: number;
+  healAmp: number;
+  mana: number;
+  manaGain: number;
+  shieldPercent: number;
+}
+
 export interface Champion {
   id: number;
   name: string;
@@ -67,6 +92,8 @@ export interface Champion {
   stats: ChampionRawStats;
   statShape: ChampionStats & Record<string, number>;
   skill: SkillData;
+  skillVariants?: SkillData[];
+  passive?: PassiveData;
   role: string;
   range: number;
   ultimateId: number;

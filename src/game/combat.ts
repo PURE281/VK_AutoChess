@@ -189,6 +189,26 @@ function makeRuntimeUnits(
     }
     if (role === "templar") shield += hp * levelValue([0.12, 0.25], roleTrait);
 
+    const passive = champion.passive;
+    if (passive) {
+      hp *= 1 + passive.hp;
+      attack *= 1 + passive.attack;
+      magic *= 1 + passive.magic;
+      armor *= 1 + passive.armor;
+      resist *= 1 + passive.resist;
+      speed *= 1 + passive.speed;
+      range += passive.range;
+      crit += passive.crit;
+      dodge += passive.dodge;
+      lifesteal += passive.lifesteal;
+      damageAmp *= 1 + passive.damageAmp;
+      skillAmp *= 1 + passive.skillAmp;
+      healAmp *= 1 + passive.healAmp;
+      mana += passive.mana;
+      manaGain *= 1 + passive.manaGain;
+      shield += hp * passive.shieldPercent;
+    }
+
     // Item passives.
     for (const item of unit.items) {
       if (item === "godslayer_blade") attack *= 1.18;
@@ -556,6 +576,15 @@ function selectSkillTargets(
   return target ? [target] : [];
 }
 
+function skillForRuntimeUnit(caster: RuntimeUnit) {
+  const variants = caster.champion.skillVariants;
+  if (variants?.length) {
+    const index = caster.star <= 1 ? 0 : caster.star === 2 ? Math.min(2, variants.length - 1) : variants.length - 1;
+    return variants[index] ?? caster.champion.skill;
+  }
+  return caster.champion.skill;
+}
+
 function castSkill(
   caster: RuntimeUnit,
   target: RuntimeUnit | null,
@@ -566,7 +595,7 @@ function castSkill(
   damageDealt: Record<number, number>,
   healingDone: Record<number, number>,
 ): void {
-  const skill = caster.champion.skill;
+  const skill = skillForRuntimeUnit(caster);
   caster.mana = 0;
   caster.castingUntil = t + 0.55;
   events.push({

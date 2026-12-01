@@ -7488,6 +7488,14 @@
       "skill_1": "assets/audio/voices/308011_skill_1.mp3",
       "skill_2": "assets/audio/voices/308011_skill_2.mp3",
       "win": "assets/audio/voices/308011_win.mp3"
+    },
+    "309001": {
+      "join": "assets/audio/voices/202002_join.mp3",
+      "hit_1": "assets/audio/voices/202002_hit_1.mp3",
+      "hit_2": "assets/audio/voices/202002_hit_2.mp3",
+      "skill_1": "assets/audio/voices/202002_skill_1.mp3",
+      "skill_2": "assets/audio/voices/202002_skill_2.mp3",
+      "win": "assets/audio/voices/202002_win.mp3"
     }
   },
   "missingCharacters": [

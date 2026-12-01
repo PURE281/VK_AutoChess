@@ -1,3 +1,15 @@
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
+
+// src/config.ts
+var init_config = __esm({
+  "src/config.ts"() {
+    "use strict";
+  }
+});
+
 // .verify/engine-test.ts
 import { readFileSync } from "node:fs";
 
@@ -96,6 +108,7 @@ var ROLE_TRAITS = [
 ];
 
 // src/data.ts
+init_config();
 function primaryElement(mask) {
   for (const bit of [2, 4, 8, 16, 32]) if ((mask & bit) !== 0) return bit;
   return 1;
@@ -316,17 +329,19 @@ function lossStreakGoldBonus(streak) {
   if (streak >= 2) return 1;
   return 0;
 }
-function itemTierWeight(tier, lossStreak) {
-  if (lossStreak >= 4) return tier === 1 ? 1 : tier === 2 ? 3 : 5;
-  if (lossStreak === 3) return tier === 1 ? 2 : tier === 2 ? 4 : 3;
-  if (lossStreak === 2) return tier === 1 ? 3 : tier === 2 ? 4 : 2;
-  return tier === 1 ? 5 : tier === 2 ? 3 : 1;
+function winStreakQualityMultiplier(tier, winStreak) {
+  if (winStreak >= 6) return tier === 1 ? 1.5 : tier === 2 ? 0.65 : 0.3;
+  if (winStreak >= 4) return tier === 1 ? 1.35 : tier === 2 ? 0.8 : 0.5;
+  if (winStreak >= 2) return tier === 1 ? 1.15 : tier === 2 ? 0.9 : 0.7;
+  return 1;
 }
-function augmentTierWeight(tier, lossStreak) {
-  if (lossStreak >= 4) return tier === 1 ? 1 : tier === 2 ? 3 : 5;
-  if (lossStreak === 3) return tier === 1 ? 2 : tier === 2 ? 4 : 3;
-  if (lossStreak === 2) return tier === 1 ? 3 : tier === 2 ? 3 : 2;
-  return tier === 1 ? 4 : tier === 2 ? 2 : 1;
+function itemTierWeight(tier, lossStreak, winStreak = 0) {
+  const base = lossStreak >= 4 ? tier === 1 ? 1 : tier === 2 ? 3 : 5 : lossStreak === 3 ? tier === 1 ? 2 : tier === 2 ? 4 : 3 : lossStreak === 2 ? tier === 1 ? 3 : tier === 2 ? 4 : 2 : tier === 1 ? 5 : tier === 2 ? 3 : 1;
+  return base * winStreakQualityMultiplier(tier, winStreak);
+}
+function augmentTierWeight(tier, lossStreak, winStreak = 0) {
+  const base = lossStreak >= 4 ? tier === 1 ? 1 : tier === 2 ? 3 : 5 : lossStreak === 3 ? tier === 1 ? 2 : tier === 2 ? 4 : 3 : lossStreak === 2 ? tier === 1 ? 3 : tier === 2 ? 3 : 2 : tier === 1 ? 4 : tier === 2 ? 2 : 1;
+  return base * winStreakQualityMultiplier(tier, winStreak);
 }
 function weightedSample(rng, values, count, weightFor) {
   const remaining = values.slice();
@@ -347,18 +362,20 @@ function replaceWeakest(selected, replacement) {
   }
   selected[weakestIndex] = replacement;
 }
-function chooseBalancedItems(rng, lossStreak = 0, count = 3) {
-  const selected = weightedSample(rng, ITEMS, count, (item) => itemTierWeight(item.tier, lossStreak));
+function chooseBalancedItems(rng, lossStreak = 0, count = 3, winStreak = 0) {
+  const selected = weightedSample(rng, ITEMS, count, (item) => itemTierWeight(item.tier, lossStreak, winStreak));
   if (!selected.length) return selected;
-  if (lossStreak >= 2 && !selected.some((item) => item.tier >= 2)) {
-    const candidates = ITEMS.filter((item) => item.tier >= 2 && !selected.some((picked) => picked.id === item.id));
-    const replacement = weightedSample(rng, candidates, 1, (item) => itemTierWeight(item.tier, lossStreak))[0];
-    if (replacement) replaceWeakest(selected, replacement);
-  }
   if (lossStreak >= 4 && !selected.some((item) => item.tier === 3)) {
     const candidates = ITEMS.filter((item) => item.tier === 3 && !selected.some((picked) => picked.id === item.id));
     const replacement = weightedSample(rng, candidates, 1, () => 1)[0];
     if (replacement) replaceWeakest(selected, replacement);
+  }
+  const guaranteedAdvanced = lossStreak >= 3 ? 2 : lossStreak >= 2 ? 1 : 0;
+  for (let guard = 0; guard < 4 && selected.filter((item) => item.tier >= 2).length < guaranteedAdvanced; guard++) {
+    const candidates = ITEMS.filter((item) => item.tier >= 2 && !selected.some((picked) => picked.id === item.id));
+    const replacement = weightedSample(rng, candidates, 1, (item) => itemTierWeight(item.tier, lossStreak, winStreak))[0];
+    if (!replacement) break;
+    replaceWeakest(selected, replacement);
   }
   return selected;
 }
@@ -366,10 +383,10 @@ function augmentTierCap(round, lossStreak) {
   const base = round >= 12 ? 3 : round >= 7 ? 2 : 1;
   return Math.min(3, base + (lossStreak >= 2 ? 1 : 0));
 }
-function chooseBalancedAugments(rng, round, owned, lossStreak = 0, count = 3) {
+function chooseBalancedAugments(rng, round, owned, lossStreak = 0, count = 3, winStreak = 0) {
   const cap = augmentTierCap(round, lossStreak);
   const pool = AUGMENTS.filter((augment) => augment.tier <= cap && !owned.includes(augment.id));
-  const selected = weightedSample(rng, pool, count, (augment) => augmentTierWeight(augment.tier, lossStreak));
+  const selected = weightedSample(rng, pool, count, (augment) => augmentTierWeight(augment.tier, lossStreak, winStreak));
   if (!selected.length) return selected;
   const bestAvailable = Math.max(...pool.map((augment) => augment.tier));
   if (lossStreak >= 3 && bestAvailable > 1 && !selected.some((augment) => augment.tier === bestAvailable)) {
@@ -543,7 +560,7 @@ function runBotTurn(bot, pool, roster, champions2, rng, round) {
   deployBestUnits(bot, champions2);
   const augmentCount = [3, 8, 13].filter((r) => round >= r).length;
   while (bot.augments.length < augmentCount) {
-    const augment = chooseBalancedAugments(rng, round, bot.augments, bot.lossStreak, 1)[0];
+    const augment = chooseBalancedAugments(rng, round, bot.augments, bot.lossStreak, 1, bot.winStreak)[0];
     if (!augment) break;
     bot.augments.push(augment.id);
     if (["healthy_body", "swift_tactics", "critical_lesson", "holy_word", "crafted_barrier", "elemental_attune", "mana_spring", "executioner", "last_stand", "extra_deploy"].includes(augment.id)) {
@@ -696,6 +713,25 @@ function makeRuntimeUnits(side, input, idStart) {
       resist *= 1 + levelValue([0.2, 0.42], roleTrait);
     }
     if (role === "templar") shield += hp * levelValue([0.12, 0.25], roleTrait);
+    const passive = champion.passive;
+    if (passive) {
+      hp *= 1 + passive.hp;
+      attack *= 1 + passive.attack;
+      magic *= 1 + passive.magic;
+      armor *= 1 + passive.armor;
+      resist *= 1 + passive.resist;
+      speed *= 1 + passive.speed;
+      range += passive.range;
+      crit += passive.crit;
+      dodge += passive.dodge;
+      lifesteal += passive.lifesteal;
+      damageAmp *= 1 + passive.damageAmp;
+      skillAmp *= 1 + passive.skillAmp;
+      healAmp *= 1 + passive.healAmp;
+      mana += passive.mana;
+      manaGain *= 1 + passive.manaGain;
+      shield += hp * passive.shieldPercent;
+    }
     for (const item of unit.items) {
       if (item === "godslayer_blade") attack *= 1.18;
       if (item === "sage_staff") {
@@ -1008,8 +1044,16 @@ function selectSkillTargets(caster, target, liveEnemies, allEnemyStrike, t) {
   if (skill.target === "nearest" && target) return byDistance.slice(0, requested);
   return target ? [target] : [];
 }
+function skillForRuntimeUnit(caster) {
+  const variants = caster.champion.skillVariants;
+  if (variants?.length) {
+    const index = caster.star <= 1 ? 0 : caster.star === 2 ? Math.min(2, variants.length - 1) : variants.length - 1;
+    return variants[index] ?? caster.champion.skill;
+  }
+  return caster.champion.skill;
+}
 function castSkill(caster, target, allies, enemies, events, t, damageDealt, healingDone) {
-  const skill = caster.champion.skill;
+  const skill = skillForRuntimeUnit(caster);
   caster.mana = 0;
   caster.castingUntil = t + 0.55;
   events.push({
@@ -1548,14 +1592,14 @@ function finishCombat(state2, store2) {
   const augmentRound = (state2.mode === "trial" ? [3, 8, 13, 18] : [3, 8, 13]).includes(completedRound);
   if (augmentRound) {
     const rng = mulberry32(state2.seed + completedRound * 424243);
-    const choices = chooseBalancedAugments(rng, completedRound, me.augments, me.lossStreak).map((a) => a.id);
+    const choices = chooseBalancedAugments(rng, completedRound, me.augments, me.lossStreak, 3, me.winStreak).map((a) => a.id);
     if (choices.length) state2.pendingAugment = { choices, round: completedRound };
   }
   const pveItemReward = combat.roundType === "pve" && won;
   const lossItemReward = !won && !draw && me.lossStreak >= 2;
   if (pveItemReward || lossItemReward) {
     const rng = mulberry32(state2.seed + completedRound * 171717);
-    state2.pendingItem = { choices: chooseBalancedItems(rng, me.lossStreak).map((item) => item.id), round: completedRound };
+    state2.pendingItem = { choices: chooseBalancedItems(rng, me.lossStreak, 3, me.winStreak).map((item) => item.id), round: completedRound };
   }
   if (state2.pendingItem) {
     state2.phase = "item";

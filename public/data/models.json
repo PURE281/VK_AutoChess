@@ -27380,6 +27380,35 @@
       "meshes": 2,
       "materials": 3,
       "size": 821248
+    },
+    "309001": {
+      "id": 309001,
+      "file": "assets/models/309001.glb",
+      "status": "exported",
+      "exactAnimation": false,
+      "animations": [
+        "MO_UOlgaMarie@win_loop",
+        "MO_UOlgaMarie@win",
+        "MO_UOlgaMarie@home_loop",
+        "MO_UOlgaMarie@burst",
+        "MO_UOlgaMarie@home_start",
+        "MO_UOlgaMarie@damage",
+        "MO_UOlgaMarie@attack",
+        "MO_UOlgaMarie@down",
+        "MO_UOlgaMarie@auto1",
+        "MO_UOlgaMarie@skill",
+        "MO_UOlgaMarie@auto2",
+        "MO_UOlgaMarie@run_start",
+        "MO_UOlgaMarie@run_loop",
+        "MO_UOlgaMarie@wait",
+        "MO_UOlgaMarie@run_end"
+      ],
+      "animationCount": 15,
+      "nodes": 72,
+      "skins": 1,
+      "meshes": 1,
+      "materials": 1,
+      "size": 2229128
     }
   },
   "missing": []

@@ -4,6 +4,10 @@ const browser = await puppeteer.launch({executablePath:'C:/Program Files/Google/
 const page=await browser.newPage();
 const errors=[]; page.on('pageerror',e=>errors.push(e.message)); page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
 await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+await page.waitForSelector('.fan-notice-agree',{timeout:10000}).catch(()=>null);
+if (await page.$('.fan-notice-agree')) await page.click('.fan-notice-agree');
+await page.waitForSelector('.mode-card.pve',{timeout:10000}).catch(()=>null);
+if (await page.$('.mode-card.pve')) await page.click('.mode-card.pve');
 await page.waitForSelector('.shop-card:not(.empty)');
 await page.click('.shop-card:not(.empty)'); await new Promise(r=>setTimeout(r,450));
 await page.click('.bench-slot.filled'); await new Promise(r=>setTimeout(r,200));
