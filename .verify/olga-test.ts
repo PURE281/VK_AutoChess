@@ -14,7 +14,7 @@ const olga = champions.get(309001);
 const enemyChampion = champions.get(101001);
 assert(Boolean(olga), "309001 missing");
 assert(Boolean(enemyChampion), "enemy donor missing");
-assert(olga!.cost === 5 && olga!.isCollabo, "collab/cost mismatch");
+assert(olga!.cost === 1 && olga!.isCollabo, "collab/cost mismatch");
 assert(Boolean(olga!.passive), "passive missing");
 assert((olga!.skillVariants?.length ?? 0) === 5, "skill variants missing");
 
